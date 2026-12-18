@@ -13,6 +13,10 @@ Gem::Specification.new do |s|
   s.license                   = 'MIT'
 
   s.metadata["changelog_uri"] = 'https://github.com/spreedly/spreedly-gem/blob/master/CHANGELOG.md'
+  # Only allow pushes to the NFG GitHub Packages registry, never rubygems.org (NFG-5612).
+  s.metadata['allowed_push_host'] = 'https://rubygems.pkg.github.com/network-for-good'
+  # Links the package to this repo in GitHub Packages as soon as it is published.
+  s.metadata['github_repo'] = 'ssh://github.com/network-for-good/spreedly-gem'
 
   s.files         = `git ls-files`.split($INPUT_RECORD_SEPARATOR)
   s.test_files    = s.files.grep(%r{^(test|spec|features)/})
