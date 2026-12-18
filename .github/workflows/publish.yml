@@ -1,0 +1,58 @@
+name: Publish gem
+
+# One-time inline publish (NFG-5612). This repo is public, so it cannot call the private
+# network-for-good/nfg-devx reusable workflows. This workflow builds the gem at the version in
+# lib/spreedly/version.rb and pushes it to the network-for-good GitHub Packages registry with the
+# repository GITHUB_TOKEN. Manual run only; it pushes nothing unless the version is new.
+# Remove this file once the repo is internal and can call the shared gem-publish workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build only, push nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gem-publish-spreedly
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      # ruby/setup-ruby v1.338.0
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199
+        with:
+          ruby-version: '3.4.2'
+
+      - name: Build gem
+        id: build
+        run: |
+          gem build spreedly.gemspec
+          echo "file=$(ls spreedly-*.gem)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to GitHub Packages
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          GEM_FILE: ${{ steps.build.outputs.file }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_HOST: https://rubygems.pkg.github.com/${{ github.repository_owner }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::notice::dry_run: would push $GEM_FILE to $REGISTRY_HOST"
+            exit 0
+          fi
+          mkdir -p ~/.gem
+          printf -- '---\n:github: Bearer %s\n' "$GITHUB_TOKEN" > ~/.gem/credentials
+          chmod 0600 ~/.gem/credentials
+          gem push --key github --host "$REGISTRY_HOST" "$GEM_FILE"
