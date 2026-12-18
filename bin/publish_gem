@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Build and publish spreedly to the network-for-good GitHub Packages registry.
+#
+# Usage: bin/publish_gem
+#
+# Used for the first, manual publish (NFG-5612). A public repo cannot call the
+# private nfg-devx workflows, so CI publishing is added later as thin callers.
+#
+# Requires a `:github` entry in ~/.gem/credentials with a GitHub personal
+# access token that has the `write:packages` scope:
+#   :github: Bearer <token>
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+GEM_HOST="https://rubygems.pkg.github.com/network-for-good"
+VERSION="$(ruby -r ./lib/spreedly/version -e 'puts Spreedly::VERSION')"
+GEM_FILE="pkg/spreedly-${VERSION}.gem"
+
+if ! grep -q '^:github:' "${HOME}/.gem/credentials" 2>/dev/null; then
+  echo "ERROR: no :github key found in ~/.gem/credentials" >&2
+  echo "Add a line like ':github: Bearer <token>' (token needs write:packages scope)." >&2
+  exit 1
+fi
+
+mkdir -p pkg
+echo "Building spreedly ${VERSION}..."
+gem build spreedly.gemspec -o "${GEM_FILE}"
+
+echo "Pushing ${GEM_FILE} to ${GEM_HOST}..."
+gem push --key github --host "${GEM_HOST}" "${GEM_FILE}"
